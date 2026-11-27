@@ -30,7 +30,7 @@ header.bar .sub{font-size:12px;opacity:.85;font-weight:400}
 .hbtn{background:rgba(255,255,255,.15);color:#fff;border:0;border-radius:8px;padding:8px 12px;font-size:14px;font-weight:600}
 .hhome{padding:8px 10px;display:flex;align-items:center;justify-content:center;flex:0 0 auto}
 .hbtn{flex:0 0 auto}
-#v-score header.bar{gap:5px;padding:calc(10px + env(safe-area-inset-top)) 8px 10px}
+#v-score header.bar{gap:5px;padding:10px 8px}
 #v-score .hbtn{padding:8px 9px}
 #v-score .hhome{padding:8px 8px}
 .hbtn:active{background:rgba(255,255,255,.3)}
@@ -155,7 +155,8 @@ input:focus,textarea:focus{outline:2px solid var(--brand);outline-offset:0;borde
 .toast button{background:none;border:0;color:#9fe0bd;font-weight:700}
 .warn{background:#fff3cd;color:#6b5000;border-radius:8px;padding:8px 10px;font-size:13px;margin-bottom:10px}
 .logo-prev{max-height:60px;max-width:200px;display:block;margin:6px 0}
-header.bar{padding-top:calc(10px + env(safe-area-inset-top))}
+header.bar,#v-score header.bar{position:relative;top:auto;padding-top:calc(10px + env(safe-area-inset-top))}
+.toast{top:calc(70px + env(safe-area-inset-top))}
 main{padding-bottom:calc(12px + env(safe-area-inset-bottom))}
 </style>
 </head>
@@ -317,6 +318,7 @@ main{padding-bottom:calc(12px + env(safe-area-inset-bottom))}
       <button class="btn sec" id="bkImportBtn">Restore from backup file</button>
       <input type="file" id="bkFile" accept=".json,application/json" class="hidden">
     </div>
+    <p class="muted" style="text-align:center">App version: <span id="appVer">2026-11-27c</span></p>
   </main>
 </section>
 
@@ -1268,7 +1270,9 @@ $("csvBtn").onclick=function(){
   var rows=[["Herd Prefix (eg. UK123456A) - as shown on the front page/import screen of TotalVet","","","",""],
             ["Date","Eartag","LineNo","Score","Comment"]];
   cur.cows.filter(function(c){ return !!c.id; }).sort(function(a,b){ return natSort(a.id,b.id); }).forEach(function(c){
-    rows.push([d, "", c.id, c.score, c.comment||""]);
+    // Comment column: affected limb(s) first, then any note, e.g. "LF RH; overgrown claws"
+    var cm=[limbStr(c), c.comment||""].filter(Boolean).join("; ");
+    rows.push([d, "", c.id, c.score, cm]);
   });
   var csv = rows.map(function(r){ return r.map(function(v){ v=String(v); return /[",\n]/.test(v)? '"'+v.replace(/"/g,'""')+'"' : v; }).join(","); }).join("\r\n")+"\r\n";
   saveFile("Mobility_Score_"+fileSafe(cur.farm)+"_"+cur.date+".csv", csv, "text/csv");
