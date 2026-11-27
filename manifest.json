@@ -1,0 +1,16 @@
+{
+  "name": "Tyndale Mobility Scoring",
+  "short_name": "Mobility",
+  "description": "AHDB mobility scoring on farm, with client PDF report and TotalVet CSV",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#16533a",
+  "theme_color": "#16533a",
+  "icons": [
+    {"src": "icon-192.png", "sizes": "192x192", "type": "image/png"},
+    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png"},
+    {"src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ]
+}
