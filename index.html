@@ -230,7 +230,7 @@ main{padding-bottom:calc(12px + env(safe-area-inset-bottom))}
   <header class="bar"><button class="hbtn hhome" data-go="home" aria-label="Home"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h5v-6h4v6h5V10"/></svg></button><button class="hbtn" id="sBack">Groups</button><h1><span id="sFarm"></span><div class="sub" id="sMeta"></div></h1><button class="hbtn" id="toList">List</button><button class="hbtn" id="toFinish">Finish</button></header>
   <div class="sstats" id="sstats"></div>
   <div class="idrow">
-    <input id="cowId" type="text" inputmode="none" readonly autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false" placeholder="Cow ID (blank = tally 0)">
+    <input id="cowId" type="text" inputmode="none" readonly autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false" placeholder="Cow ID (blank = tally 0 or 1)">
     <button id="kbToggle" type="button">ABC</button>
   </div>
   <div class="lastrow"><span class="lt" id="lastTxt">Type an ID, then tap the score</span><button id="undoBtn" type="button">Undo</button></div>
@@ -318,7 +318,7 @@ main{padding-bottom:calc(12px + env(safe-area-inset-bottom))}
       <button class="btn sec" id="bkImportBtn">Restore from backup file</button>
       <input type="file" id="bkFile" accept=".json,application/json" class="hidden">
     </div>
-    <p class="muted" style="text-align:center">App version: <span id="appVer">2026-11-27c</span></p>
+    <p class="muted" style="text-align:center">App version: <span id="appVer">2026-11-30b</span></p>
   </main>
 </section>
 
@@ -1033,8 +1033,10 @@ function recordScore(score, star){
   star = !!star && score===1;
   var lbl = score+(star?"*":"");
   var id = normId(idInput.value);
-  if(!id && score===0){
-    cur.cows.push({k:uid(), id:"", score:0, tally:true, g:curGroup, t:Date.now()});
+  if(!id && (score===0 || score===1)){
+    // blank ID + 0 or 1 = just add to the tally, no prompt
+    var tc={k:uid(), id:"", score:score, tally:true, g:curGroup, t:Date.now()}; if(star) tc.star=true;
+    cur.cows.push(tc);
     buzz(25); afterRecord(); return;
   }
   if(!id){
@@ -1137,20 +1139,23 @@ function renderList(){
   var rows = gc.filter(function(c){ return !isTally(c) && (listFilter==="all"||String(c.score)===listFilter) && (!q || c.id.indexOf(q)>=0); })
     .sort(function(a,b){ return natSort(a.id,b.id); });
   var html = "";
-  if(tallies.length && !q && (listFilter==="all"||listFilter==="0")){
-    html += "<div class='item'><span class='chip c0'>0</span><div class='grow'><b>Tally (no ID): "+tallies.length+"</b></div><button class='ibtn' id='tallyMinus'>−1</button></div>";
-  }
+  if(!q) [0,1].forEach(function(sc){
+    var n=tallies.filter(function(c){return c.score===sc;}).length;
+    if(n && (listFilter==="all"||listFilter===String(sc)))
+      html += "<div class='item'><span class='chip c"+sc+"'>"+sc+"</span><div class='grow'><b>Tally (no ID): "+n+"</b></div><button class='ibtn' data-tminus='"+sc+"'>−1</button></div>";
+  });
   html += rows.map(function(c){
     return "<div class='item'><span class='chip c"+c.score+"'>"+scoreLbl(c)+"</span><div class='grow'><b>"+esc(c.id||"(no ID)")+(c.star&&c.score===1?"*":"")+(limbStr(c)?"<span class='limbtag'>"+limbStr(c)+"</span>":"")+"</b>"+(c.comment?"<span class='muted' style='display:block;white-space:normal'>"+esc(c.comment)+"</span>":"")+"</div><button class='ibtn' data-note='"+esc(c.k)+"'>"+(c.comment?"Edit note":"Add note")+"</button><button class='ibtn' data-edit='"+esc(c.k)+"'>Edit</button></div>";
   }).join("");
   $("fullList").innerHTML = html || "<p class='muted' style='margin:0'>No cows match.</p>";
   $("fullList").querySelectorAll("[data-edit]").forEach(function(b){ b.onclick=function(){ editCow(b.getAttribute("data-edit"), renderList); }; });
   $("fullList").querySelectorAll("[data-note]").forEach(function(b){ b.onclick=function(){ noteCow(b.getAttribute("data-note"), renderList); }; });
-  var tm=$("tallyMinus"); if(tm) tm.onclick=function(){
-    var t=tallies[tallies.length-1]; cur.cows=cur.cows.filter(function(x){return x!==t;}); cur.updated=Date.now(); save(); renderList(); toast("Removed one from the tally");
-  };
+  $("fullList").querySelectorAll("[data-tminus]").forEach(function(b){ b.onclick=function(){
+    var sc=+b.getAttribute("data-tminus"), ts=tallies.filter(function(c){return c.score===sc;}), t=ts[ts.length-1];
+    cur.cows=cur.cows.filter(function(x){return x!==t;}); cur.updated=Date.now(); save(); renderList(); toast("Removed one from the score "+sc+" tally");
+  }; });
 }
-function isTally(c){ return !c.id && c.score===0; }
+function isTally(c){ return !c.id && (c.score===0 || c.score===1); }
 $("listSearch").addEventListener("input", renderList);
 $("listBack").onclick=function(){ show(listReturn); };
 
@@ -1356,25 +1361,28 @@ function buildPDF(sess){
   ];
   if(mg) right.push(["Groups scored", usedGroups.length+" ("+usedGroups.map(gName).join(", ")+")"]);
   doc.setFontSize(10); doc.setFont("helvetica","normal");
+  var colEnd=[y,y];
   [left, right].forEach(function(list, col){
     var lab=0; list.forEach(function(d){ lab=Math.max(lab, doc.getTextWidth(d[0])); });
-    var off=Math.max(30, lab+4), xx=M+col*(CW/2);
-    list.forEach(function(d,row){
-      var yy=y+row*6;
+    var off=Math.max(30, lab+4), xx=M+col*(CW/2), yy=y;
+    list.forEach(function(d){
       doc.setTextColor(muted[0],muted[1],muted[2]); doc.setFont("helvetica","normal"); doc.text(d[0], xx, yy);
       doc.setTextColor(ink[0],ink[1],ink[2]); doc.setFont("helvetica","bold");
-      doc.text(doc.splitTextToSize(String(d[1]), CW/2-off-2)[0], xx+off, yy);
+      // long values (e.g. many group names, long farm names) wrap onto extra lines
+      var lines = doc.splitTextToSize(String(d[1]), CW/2-off-2);
+      lines.forEach(function(l,j){ doc.text(l, xx+off, yy+j*4.6); });
+      yy += Math.max(6, lines.length*4.6+1.4);
     });
+    colEnd[col]=yy;
   });
-  y += Math.max(3, left.length, right.length)*6 + 4;
+  y = Math.max(colEnd[0], colEnd[1], y+18) + 4;
 
   // headline boxes
   var boxes = [
     ["Lame (score 2 + 3)", k.lame, pk&&pk.lame, true],
-    ["Severely lame (score 3)", k.severe, pk&&pk.severe, true],
-    ["Good mobility (score 0)", k.p[0], pk&&pk.p[0], false]
+    ["Severely lame (score 3)", k.severe, pk&&pk.severe, true]
   ];
-  var bw=(CW-8)/3, bh=pk?26:22;
+  var bw=(CW-4)/2, bh=pk?26:22;
   boxes.forEach(function(b,i){
     var bx=M+i*(bw+4);
     doc.setFillColor(243,245,244); doc.roundedRect(bx,y,bw,bh,2,2,"F");
